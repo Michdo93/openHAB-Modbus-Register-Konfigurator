@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>openHAB Modbus Register Konfigurator | Smart Home Labor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Modern Cyan/Blue Modbus Industrial Theme */
+        .text-modbus-cyan { color: #06b6d4; }
+        .bg-modbus-cyan { background-color: #06b6d4; }
+        .hover\:bg-modbus-cyan-dark:hover { background-color: #0891b2; }
+        .border-modbus-cyan { border-color: #06b6d4; }
+        .bg-modbus-cyan-light { background-color: rgba(6, 182, 212, 0.1); }
+    </style>
+</head>
+<body class="bg-gradient-to-tr from-slate-950 via-slate-900 to-slate-950 text-slate-200 min-h-screen flex flex-col items-center p-4 md:p-8">
+
+    <div class="max-w-7xl w-full space-y-6">
+        
+        <div class="text-center py-4">
+            <span class="text-xs font-bold uppercase tracking-widest text-modbus-cyan bg-modbus-cyan-light px-3 py-1 rounded-full font-mono font-semibold">Industrial Modbus Engine</span>
+            <h1 class="text-3xl md:text-4xl font-black tracking-tight mt-3 text-white">Modbus Register-to-Things Configurator</h1>
+            <p class="text-sm text-slate-400 mt-2">Erstelle fehlerfreie openHAB Modbus-Hierarchien (Bridges, Poller, Data Things & Items) im Handumdrehen.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <div class="lg:col-span-7 bg-slate-900/80 backdrop-blur-md p-6 rounded-2xl shadow-xl border border-white/5 flex flex-col space-y-4">
+                
+                <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                    <span>⚙️</span> 1. Modbus TCP Verbindungsdaten
+                </h2>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 bg-slate-950/40 p-4 rounded-xl border border-slate-800">
+                    <div>
+                        <label class="block text-[10px] text-slate-500 mb-1">IP-Adresse / Host</label>
+                        <input type="text" id="modbusHost" value="192.168.1.50" class="w-full border border-slate-700 rounded-lg p-2 bg-slate-950 text-xs text-white outline-none focus:border-modbus-cyan">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-slate-500 mb-1">Port (Standard: 502)</label>
+                        <input type="number" id="modbusPort" value="502" class="w-full border border-slate-700 rounded-lg p-2 bg-slate-950 text-xs text-white outline-none focus:border-modbus-cyan">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-slate-500 mb-1">Modbus ID (Unit ID)</label>
+                        <input type="number" id="modbusUnitId" value="1" class="w-full border border-slate-700 rounded-lg p-2 bg-slate-950 text-xs text-white outline-none focus:border-modbus-cyan">
+                    </div>
+                </div>
+
+                <div class="flex justify-between items-center pt-2">
+                    <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                        <span>📋</span> 2. Register-Zuweisung
+                    </h2>
+                    <button onclick="loadDemoRegisters()" class="bg-slate-800 hover:bg-slate-700 text-[10px] font-bold py-1 px-2.5 rounded-lg border border-slate-700 transition-all">
+                        Demo PV-Wechselrichter laden 💡
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="border-b border-slate-800 text-slate-400">
+                                <th class="py-2 pr-2">Name / Label</th>
+                                <th class="py-2 px-2 w-20">Startreg.</th>
+                                <th class="py-2 px-2 w-28">Register-Typ</th>
+                                <th class="py-2 px-2 w-32">Daten-Typ (Value)</th>
+                                <th class="py-2 px-2 w-16">Faktor</th>
+                                <th class="py-2 pl-2 w-8"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="registerRows">
+                            </tbody>
+                    </table>
+                </div>
+
+                <button onclick="addRegisterRow()" class="w-full bg-slate-950/60 hover:bg-slate-950 border border-dashed border-slate-700 hover:border-modbus-cyan text-xs font-bold py-2 rounded-xl transition-all text-slate-400 hover:text-white">
+                    + Weiteres Register hinzufügen
+                </button>
+
+                <button id="generateBtn" class="w-full bg-modbus-cyan hover:bg-modbus-cyan-dark text-slate-950 font-bold py-3 px-4 rounded-xl shadow-lg transition-all active:scale-[0.98] duration-150">
+                    openHAB Modbus-Konfiguration generieren ⚡
+                </button>
+            </div>
+
+            <div class="lg:col-span-5 bg-slate-900/80 backdrop-blur-md p-6 rounded-2xl shadow-xl border border-white/5 flex flex-col space-y-4">
+                
+                <div class="flex border-b border-slate-800">
+                    <button onclick="switchTab('thingsTab')" id="btn-thingsTab" class="border-b-2 border-modbus-cyan text-white font-bold px-4 py-2 text-sm transition-all">
+                        📄 modbus.things
+                    </button>
+                    <button onclick="switchTab('itemsTab')" id="btn-itemsTab" class="text-slate-400 hover:text-white px-4 py-2 text-sm transition-all">
+                        📄 modbus.items
+                    </button>
+                </div>
+
+                <div class="flex-grow">
+                    <textarea id="thingsOutput" readonly placeholder="Deine .things-Struktur..." 
+                        class="w-full h-[450px] p-4 bg-slate-950 text-modbus-cyan font-mono text-xs border border-slate-800 rounded-xl outline-none resize-none placeholder-slate-800"></textarea>
+                    
+                    <textarea id="itemsOutput" readonly placeholder="Deine .items-Struktur..." 
+                        class="w-full h-[450px] p-4 bg-slate-950 text-emerald-400 font-mono text-xs border border-slate-800 rounded-xl outline-none resize-none hidden placeholder-slate-800"></textarea>
+                </div>
+
+                <button id="copyBtn" class="w-full bg-slate-800 hover:bg-slate-700 text-xs font-bold py-2.5 rounded-lg border border-slate-700 transition-all text-center">
+                    📋 Aktuellen Tab kopieren
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        const registerRows = document.getElementById('registerRows');
+        const thingsOutput = document.getElementById('thingsOutput');
+        const itemsOutput = document.getElementById('itemsOutput');
+        const generateBtn = document.getElementById('generateBtn');
+        const copyBtn = document.getElementById('copyBtn');
+        
+        let activeTab = 'thingsTab';
+
+        // Standardzeile hinzufügen
+        function addRegisterRow(name = "", start = "", type = "holding", valueType = "int16", factor = "1") {
+            const tr = document.createElement('tr');
+            tr.className = "border-b border-slate-800/40 hover:bg-slate-950/20";
+            tr.innerHTML = `
+                <td class="py-2 pr-2">
+                    <input type="text" placeholder="z.B. Netzleistung" value="${name}" class="reg-name w-full bg-slate-950 border border-slate-800 rounded p-1 text-xs text-white outline-none focus:border-modbus-cyan">
+                </td>
+                <td class="py-2 px-2">
+                    <input type="number" placeholder="40001" value="${start}" class="reg-start w-full bg-slate-950 border border-slate-800 rounded p-1 text-xs text-white outline-none focus:border-modbus-cyan">
+                </td>
+                <td class="py-2 px-2">
+                    <select class="reg-type w-full bg-slate-950 border border-slate-800 rounded p-1 text-xs text-white outline-none">
+                        <option value="holding" ${type === 'holding' ? 'selected' : ''}>Holding (R/W)</option>
+                        <option value="input" ${type === 'input' ? 'selected' : ''}>Input (Read)</option>
+                    </select>
+                </td>
+                <td class="py-2 px-2">
+                    <select class="reg-valuetype w-full bg-slate-950 border border-slate-800 rounded p-1 text-xs text-white outline-none">
+                        <option value="int16" ${valueType === 'int16' ? 'selected' : ''}>16-bit Int (int16)</option>
+                        <option value="uint16" ${valueType === 'uint16' ? 'selected' : ''}>16-bit Unsigned (uint16)</option>
+                        <option value="int32" ${valueType === 'int32' ? 'selected' : ''}>32-bit Int (int32)</option>
+                        <option value="uint32" ${valueType === 'uint32' ? 'selected' : ''}>32-bit Unsigned (uint32)</option>
+                        <option value="float32" ${valueType === 'float32' ? 'selected' : ''}>32-bit Float (float32)</option>
+                    </select>
+                </td>
+                <td class="py-2 px-2">
+                    <input type="text" value="${factor}" class="reg-factor w-full bg-slate-950 border border-slate-800 rounded p-1 text-xs text-white outline-none focus:border-modbus-cyan">
+                </td>
+                <td class="py-2 pl-2 text-center">
+                    <button onclick="this.parentElement.parentElement.remove()" class="text-red-500 hover:text-red-400 font-bold">×</button>
+                </td>
+            `;
+            registerRows.appendChild(tr);
+        }
+
+        // Demo laden (Beispiel eines typischen Sungrow/Fronius PV-Wechselrichters)
+        function loadDemoRegisters() {
+            registerRows.innerHTML = "";
+            addRegisterRow("Gesamtleistung Solar", "5008", "input", "int32", "1");
+            addRegisterRow("Batterie Ladestand", "13022", "holding", "uint16", "0.1");
+            addRegisterRow("Netzeinspeisung W", "13009", "holding", "int32", "1");
+            addRegisterRow("Inverter Temperatur", "5007", "input", "int16", "0.1");
+            generateBtn.click();
+        }
+
+        // Modbus Konfigurations-Logik
+        generateBtn.addEventListener('click', () => {
+            const host = document.getElementById('modbusHost').value;
+            const port = document.getElementById('modbusPort').value;
+            const unitId = document.getElementById('modbusUnitId').value;
+
+            const names = document.querySelectorAll('.reg-name');
+            const starts = document.querySelectorAll('.reg-start');
+            const types = document.querySelectorAll('.reg-type');
+            const valueTypes = document.querySelectorAll('.reg-valuetype');
+            const factors = document.querySelectorAll('.reg-factor');
+
+            if (names.length === 0) {
+                alert("Bitte füge mindestens ein Register hinzu!");
+                return;
+            }
+
+            let registers = [];
+            for (let i = 0; i < names.length; i++) {
+                if (names[i].value && starts[i].value) {
+                    registers.push({
+                        name: names[i].value,
+                        start: parseInt(starts[i].value),
+                        type: types[i].value,
+                        valueType: valueTypes[i].value,
+                        length: (valueTypes[i].value.includes('32') || valueTypes[i].value.includes('float')) ? 2 : 1,
+                        factor: parseFloat(factors[i].value) || 1
+                    });
+                }
+            }
+
+            // Poller-Optimierung: Gruppiere nahe beieinander liegende Register in Poller, um Modbus-Overhead zu minimieren
+            // (Für dieses Labor-Tool pollt jeder Typ separat; Fortgeschrittene fassen Register zusammen)
+            let pollerGroups = {};
+            registers.forEach(reg => {
+                const key = reg.type; // Gruppiere nach holding/input
+                if (!pollerGroups[key]) pollerGroups[key] = [];
+                pollerGroups[key].push(reg);
+            });
+
+            // THINGS GENERIEREN
+            let th = `// Modbus TCP Bridge\n`;
+            th += `Bridge modbus:tcp:industrialDevice [\n`;
+            th += `    host="${host}",\n`;
+            th += `    port=${port},\n`;
+            th += `    id=${unitId}\n`;
+            th += `] {\n\n`;
+
+            let it = `// Generierte Modbus Items\n\n`;
+            let pollerCounter = 1;
+
+            for (let typeKey in pollerGroups) {
+                const group = pollerGroups[typeKey];
+                
+                // Wir erstellen für jedes einzelne Register einen dedizierten Poller (vereinfacht, extrem stabil)
+                group.forEach(reg => {
+                    const pollerId = `poller_${typeKey}_${reg.start}`;
+                    const dataId = `data_${reg.start}`;
+                    const safeName = reg.name.replace(/[^a-zA-Z0-9_]/g, '_');
+
+                    th += `    // Poller für: ${reg.name}\n`;
+                    th += `    Bridge poller ${pollerId} [\n`;
+                    th += `        start=${reg.start},\n`;
+                    th += `        length=${reg.length},\n`;
+                    th += `        type="${reg.type}",\n`;
+                    th += `        refresh=5000\n`;
+                    th += `    ] {\n`;
+                    th += `        // Data Thing zur Interpretation\n`;
+                    th += `        Thing data ${dataId} [\n`;
+                    th += `            readValueType="${reg.valueType}"\n`;
+                    
+                    if (reg.type === 'holding') {
+                        th += `            , writeValueType="${reg.valueType}", writeType="holding"\n`;
+                    }
+                    th += `        ]\n`;
+                    th += `    }\n\n`;
+
+                    // ITEMS GENERIEREN
+                    let channelType = "number";
+                    let itemType = "Number";
+                    let format = "[%.1f]";
+                    
+                    if (reg.factor !== 1) {
+                        // Falls ein Faktor definiert ist, nutzen wir ein JS-Profile zur Berechnung
+                        it += `${itemType} Modbus_${safeName} "${reg.name} ${format}" { channel="modbus:data:industrialDevice:${pollerId}:${dataId}:${channelType}" [profile="transform:JS", function="multiplyBy_${reg.factor.toString().replace('.', '_')}.js"] }\n`;
+                    } else {
+                        it += `${itemType} Modbus_${safeName} "${reg.name} ${format}" { channel="modbus:data:industrialDevice:${pollerId}:${dataId}:${channelType}" }\n`;
+                    }
+                });
+            }
+
+            th += `}\n`;
+
+            thingsOutput.value = th;
+            itemsOutput.value = it;
+        });
+
+        // Tab Switcher
+        function switchTab(tabId) {
+            activeTab = tabId;
+            document.getElementById('thingsOutput').classList.toggle('hidden', tabId !== 'thingsTab');
+            document.getElementById('itemsOutput').classList.toggle('hidden', tabId !== 'itemsTab');
+            
+            document.getElementById('btn-thingsTab').className = tabId === 'thingsTab' ? "border-b-2 border-modbus-cyan text-white font-bold px-4 py-2 text-sm transition-all" : "text-slate-400 hover:text-white px-4 py-2 text-sm transition-all";
+            document.getElementById('btn-itemsTab').className = tabId === 'itemsTab' ? "border-b-2 border-modbus-cyan text-white font-bold px-4 py-2 text-sm transition-all" : "text-slate-400 hover:text-white px-4 py-2 text-sm transition-all";
+        }
+
+        // Kopieren
+        copyBtn.addEventListener('click', () => {
+            const activeTextarea = activeTab === 'thingsTab' ? thingsOutput : itemsOutput;
+            if (!activeTextarea.value) return;
+
+            navigator.clipboard.writeText(activeTextarea.value).then(() => {
+                const originalText = copyBtn.innerText;
+                copyBtn.innerText = "✅ Kopiert!";
+                setTimeout(() => {
+                    copyBtn.innerText = originalText;
+                }, 2000);
+            });
+        });
+
+        // Initialzeile
+        addRegisterRow();
+    </script>
+</body>
+</html>
